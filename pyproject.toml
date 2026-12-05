@@ -10,4 +10,5 @@ dependencies = [
     "matplotlib>=3.11.2",
     "python-dotenv",
     "requests",
+    "yfinance>=1.8.0",
 ]
