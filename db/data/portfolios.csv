@@ -1,0 +1,19 @@
+portfolio_id,member_id,portfolio_name,created_on,strategy_label
+1,1,Portfolio 1,2021-01-13,Value
+2,2,Portfolio 2,2021-01-25,Income
+3,3,Portfolio 3,2021-02-06,Momentum
+4,4,Portfolio 4,2021-02-18,Balanced
+5,5,Portfolio 5,2021-03-02,Dividend
+6,6,Portfolio 6,2021-03-14,Growth
+7,7,Portfolio 7,2021-03-26,Value
+8,8,Portfolio 8,2021-04-07,Income
+9,9,Portfolio 9,2021-04-19,Momentum
+10,10,Portfolio 10,2021-05-01,Balanced
+11,11,Portfolio 11,2021-05-13,Dividend
+12,12,Portfolio 12,2021-05-25,Growth
+13,13,Portfolio 13,2021-06-06,Value
+14,1,Portfolio 14,2021-06-18,Income
+15,2,Portfolio 15,2021-06-30,Momentum
+16,3,Portfolio 16,2021-07-12,Balanced
+17,4,Portfolio 17,2021-07-24,Dividend
+18,5,Portfolio 18,2021-08-05,Growth

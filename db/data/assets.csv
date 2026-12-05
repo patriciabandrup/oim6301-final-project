@@ -1,0 +1,13 @@
+asset_id,asset_name,asset_type,sector
+1,Apple,stock,Technology
+2,Microsoft,stock,Technology
+3,NVIDIA,stock,Semiconductors
+4,Exxon Mobil,stock,Energy
+5,Vanguard Total Stock Market ETF,etf,Broad Market
+6,Invesco NASDAQ 100 ETF,etf,Technology
+7,Bitcoin,crypto,
+8,Ethereum,crypto,
+9,Meta Platforms,stock,Communication Services
+10,JPMorgan Chase,stock,Financials
+11,Johnson & Johnson,stock,Healthcare
+12,SPDR S&P 500 ETF,etf,Broad Market
