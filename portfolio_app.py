@@ -6,10 +6,16 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
+    import os
+
     import duckdb
     import marimo as mo
+    import requests
+    from dotenv import load_dotenv
 
-    return duckdb, mo
+    load_dotenv(mo.notebook_dir() / ".env")
+
+    return duckdb, mo, os, requests
 
 
 @app.cell
@@ -493,6 +499,94 @@ def _(history_join_count, history_rows, history_source_count, mo):
             ),
         ]
     )
+    return
+
+
+@app.cell
+def _(duckdb, mo):
+    live_database = mo.notebook_dir() / "db" / "database.duckdb"
+
+    with duckdb.connect(str(live_database), read_only=True) as _connection:
+        live_asset_rows = _connection.execute(
+            """
+            SELECT a.asset_name, ticker_table.ticker
+            FROM assets AS a
+            JOIN asset_tickers AS ticker_table ON ticker_table.asset_id = a.asset_id
+            WHERE a.asset_type IN ('stock', 'etf')
+              AND ticker_table.valid_to IS NULL
+            ORDER BY a.asset_name
+            """
+        ).fetchall()
+
+    live_asset_options = {
+        f"{asset_name} ({ticker})": ticker
+        for asset_name, ticker in live_asset_rows
+    }
+
+    live_asset_picker = mo.ui.dropdown(
+        options=live_asset_options,
+        value=f"{live_asset_rows[0][0]} ({live_asset_rows[0][1]})",
+        label="Check a live stock or ETF price",
+    )
+
+    typed_ticker = mo.ui.text(
+        value="",
+        label="Or type another ticker",
+        placeholder="Example: TSLA",
+    )
+
+    mo.vstack([live_asset_picker, typed_ticker])
+    return live_asset_picker, typed_ticker
+
+
+@app.cell
+def _(live_asset_picker, typed_ticker, mo, os, requests):
+    entered_ticker = typed_ticker.value.strip().upper()
+    selected_ticker = entered_ticker if entered_ticker else live_asset_picker.value
+    api_key = os.getenv("Alpha_Vantage_API_KEY")
+
+    if not api_key:
+        live_quote = mo.callout(
+            mo.md("The live market API key is missing. The product will not show an invented price."),
+            kind="warn",
+        )
+    else:
+        try:
+            response = requests.get(
+                "https://www.alphavantage.co/query",
+                params={
+                    "function": "GLOBAL_QUOTE",
+                    "symbol": selected_ticker,
+                    "apikey": api_key,
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+            quote_data = response.json().get("Global Quote", {})
+            price_text = quote_data.get("05. price")
+
+            if price_text:
+                live_quote = mo.vstack(
+                    [
+                        mo.md(f"### Live quote: {selected_ticker}"),
+                        mo.md(f"**Price:** ${float(price_text):,.2f}"),
+                        mo.md(
+                            "Source: Alpha Vantage. Delayed or unavailable values should be treated as informational, not guaranteed."
+                        ),
+                    ]
+                )
+            else:
+                live_quote = mo.callout(
+                    mo.md("No live quote was returned. This may be a rate limit or unsupported ticker."),
+                    kind="warn",
+                )
+        except requests.RequestException:
+            live_quote = mo.callout(
+                mo.md("The live market request failed. No price was invented; try again later."),
+                kind="warn",
+            )
+
+    live_quote
     return
 
 

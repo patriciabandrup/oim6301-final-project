@@ -12,7 +12,7 @@ A club member chooses a portfolio and asset, while a public user types or select
 
 ### Real data and its source
 
-The database's `portfolios`, `trades`, `assets`, `asset_tickers`, `members`, and `closing_prices` rows are synthetic course data; they are not records of real Babson Investment Club activity or actual 2022 market history. The synthetic files and database rows come from `db/make_data.py`, and the 2022 closing prices are generated values in `db/data/closing_prices.csv`. Live current market prices come from a public market-data API selected during implementation. Before using that API, the README will record the provider's source address, the download date, and any known delay or usage limits.
+The database's `portfolios`, `trades`, `assets`, `asset_tickers`, `members`, and `closing_prices` rows are synthetic course data; they are not records of real Babson Investment Club activity or actual 2022 market history. The synthetic files and database rows come from `db/make_data.py`, and the 2022 closing prices are generated values in `db/data/closing_prices.csv`. Live current market prices come from Alpha Vantage: <https://www.alphavantage.co/>. The app requested live quote data on 2026-12-05 using the `GLOBAL_QUOTE` endpoint. Alpha Vantage may delay, limit, or omit values; unavailable quotes are displayed with a warning rather than invented. The API key is read only from the ignored `.env` file.
 
 ### Tables and joins
 
