@@ -82,11 +82,11 @@ def _(database, duckdb, member_picker, mo):
         has_portfolio = True
 
     mo.vstack([member_picker, portfolio_picker])
-    return portfolio_picker, selected_member, has_portfolio
+    return has_portfolio, portfolio_picker, selected_member
 
 
 @app.cell
-def _(portfolio_picker, selected_member, has_portfolio, database, duckdb):
+def _(database, duckdb, has_portfolio, portfolio_picker, selected_member):
     if has_portfolio:
         selected_portfolio = portfolio_picker.value
         with duckdb.connect(str(database), read_only=True) as _connection:
@@ -108,12 +108,18 @@ def _(portfolio_picker, selected_member, has_portfolio, database, duckdb):
     else:
         selected_portfolio = -1
         selected_portfolio_number = None
-
-    return selected_member, selected_portfolio, selected_portfolio_number
+    return selected_portfolio, selected_portfolio_number
 
 
 @app.cell
-def _(selected_member, selected_portfolio, selected_portfolio_number, database, duckdb, mo):
+def _(
+    database,
+    duckdb,
+    mo,
+    selected_member,
+    selected_portfolio,
+    selected_portfolio_number,
+):
     with duckdb.connect(str(database), read_only=True) as _connection:
         portfolio_count = _connection.execute(
             "SELECT count(*) FROM portfolios"
@@ -212,6 +218,50 @@ def _(selected_member, selected_portfolio, selected_portfolio_number, database, 
             [selected_portfolio],
         ).fetchall()
 
+        history_rows = _connection.execute(
+            """
+            SELECT
+                t.trade_date,
+                a.asset_name,
+                t.trade_side,
+                t.quantity,
+                t.price_per_unit,
+                cp.close_price,
+                t.price_per_unit - cp.close_price AS price_difference,
+                t.fee
+            FROM trades AS t
+            JOIN assets AS a ON a.asset_id = t.asset_id
+            JOIN closing_prices AS cp
+                ON cp.asset_id = t.asset_id
+                AND cp.price_date = t.trade_date
+            WHERE t.portfolio_id = ?
+            ORDER BY t.trade_date DESC, t.trade_id DESC
+            LIMIT 20
+            """,
+            [selected_portfolio],
+        ).fetchall()
+
+        history_source_count = _connection.execute(
+            """
+            SELECT count(*)
+            FROM trades
+            WHERE portfolio_id = ?
+            """,
+            [selected_portfolio],
+        ).fetchone()[0]
+
+        history_join_count = _connection.execute(
+            """
+            SELECT count(*)
+            FROM trades AS t
+            JOIN closing_prices AS cp
+                ON cp.asset_id = t.asset_id
+                AND cp.price_date = t.trade_date
+            WHERE t.portfolio_id = ?
+            """,
+            [selected_portfolio],
+        ).fetchone()[0]
+
         overselling_rows = _connection.execute(
             """
             WITH ordered_trades AS (
@@ -277,7 +327,14 @@ def _(selected_member, selected_portfolio, selected_portfolio_number, database, 
         )
     else:
         mo.md("No overselling violation was found for this portfolio.")
-    return holdings_rows, overselling_rows, recent_trade_rows
+    return (
+        history_join_count,
+        history_rows,
+        history_source_count,
+        holdings_rows,
+        overselling_rows,
+        recent_trade_rows,
+    )
 
 
 @app.cell
@@ -395,6 +452,47 @@ def _(mo, overselling_rows):
         overselling_view = mo.md("No overselling violations are shown for this portfolio.")
 
     overselling_view
+    return
+
+
+@app.cell
+def _(history_join_count, history_rows, history_source_count, mo):
+    mo.md("### Trade Price Check")
+    mo.md(
+        f"Before join: **{history_source_count} trade rows**. "
+        f"After joining with closing prices: **{history_join_count} matched trade rows**."
+    )
+
+    history_table_rows = []
+    for _row in history_rows:
+        history_table_rows.append(
+            {
+                "Trade date": _row[0],
+                "Asset": _row[1],
+                "Side": _row[2],
+                "Quantity": _row[3],
+                "Trade price": f"${float(_row[4]):,.2f}",
+                "Closing price": f"${float(_row[5]):,.2f}",
+                "Difference": f"${float(_row[6]):,.2f}",
+            }
+        )
+
+    if len(history_table_rows) == 0:
+        history_view = mo.md("No trades matched a closing price.")
+    else:
+        history_view = mo.ui.table(
+            history_table_rows,
+            label="Most recent 20 trade-versus-close comparisons",
+        )
+
+    mo.vstack(
+        [
+            history_view,
+            mo.md(
+                "These closing prices are synthetic 2022 values, not live or real historical market data."
+            ),
+        ]
+    )
     return
 
 
