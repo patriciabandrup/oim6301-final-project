@@ -590,5 +590,176 @@ def _(live_asset_picker, typed_ticker, mo, os, requests):
     return
 
 
+@app.cell
+def _(duckdb, mo):
+    temp_database = mo.notebook_dir() / "db" / "database.duckdb"
+
+    with duckdb.connect(str(temp_database), read_only=True) as _connection:
+        temp_asset_rows = _connection.execute(
+            """
+            SELECT a.asset_name, ticker_table.ticker, a.asset_type
+            FROM assets AS a
+            JOIN asset_tickers AS ticker_table ON ticker_table.asset_id = a.asset_id
+            WHERE a.asset_type IN ('stock', 'etf')
+              AND ticker_table.valid_to IS NULL
+            ORDER BY a.asset_name
+            """
+        ).fetchall()
+
+    temp_asset_options = {
+        f"{asset_name} ({ticker}) — {asset_type.title()}": ticker
+        for asset_name, ticker, asset_type in temp_asset_rows
+    }
+    temp_asset_options["Type another ticker..."] = "__CUSTOM__"
+
+    temp_asset_types = {
+        ticker: asset_type.title()
+        for _asset_name, ticker, asset_type in temp_asset_rows
+    }
+
+    get_temp_asset_count, set_temp_asset_count = mo.state(3)
+
+    def add_asset_row(_):
+        if get_temp_asset_count() < 10:
+            set_temp_asset_count(lambda _count: _count + 1)
+
+    add_asset_button = mo.ui.button(
+        label="+ Add asset",
+        on_click=add_asset_row,
+    )
+
+    mo.md("## Temporary portfolio builder")
+    mo.md("Choose an asset and enter the quantity. Add more rows as needed.")
+    mo.hstack([add_asset_button])
+    return temp_asset_options, temp_asset_types, get_temp_asset_count, set_temp_asset_count
+
+
+@app.cell
+def _(temp_asset_options, temp_asset_types, get_temp_asset_count, mo):
+    batch_fields = {}
+
+    for _row_number in range(1, get_temp_asset_count() + 1):
+        batch_fields[f"asset_{_row_number}"] = mo.ui.dropdown(
+            options=temp_asset_options,
+            value=next(iter(temp_asset_options), "Apple (AAPL)"),
+            label=f"Asset {_row_number}",
+        )
+        batch_fields[f"custom_ticker_{_row_number}"] = mo.ui.text(
+            value="",
+            label=f"Ticker {_row_number}",
+            placeholder="Example: TSLA",
+        )
+        batch_fields[f"quantity_{_row_number}"] = mo.ui.number(
+            value=0,
+            start=0,
+            step=1,
+            label=f"Quantity {_row_number}",
+        )
+
+    form_lines = []
+    for _row_number in range(1, get_temp_asset_count() + 1):
+        form_lines.append(
+            f"**Asset {_row_number}:** {{asset_{_row_number}}}  "
+            f"**Custom ticker:** {{custom_ticker_{_row_number}}}  "
+            f"**Quantity {_row_number}:** {{quantity_{_row_number}}}"
+        )
+
+    portfolio_form = mo.md("\n\n".join(form_lines)).batch(**batch_fields).form(
+        submit_button_label="Calculate temporary portfolio"
+    )
+
+    portfolio_form
+    return portfolio_form
+
+
+@app.cell
+def _(mo, os, portfolio_form, requests, temp_asset_types):
+    if portfolio_form.value is None:
+        mo.md("Enter quantities and calculate the temporary portfolio.")
+    else:
+        _temp_portfolio_rows = []
+        _temp_unavailable_rows = 0
+        _temp_total_value = 0.0
+        _temp_api_key = os.getenv("Alpha_Vantage_API_KEY")
+
+        if not _temp_api_key:
+            mo.callout(
+                mo.md("The live market API key is missing. No portfolio values were calculated."),
+                kind="warn",
+            )
+        else:
+            for _row_number in range(1, 11):
+                _selected_asset = portfolio_form.value.get(f"asset_{_row_number}")
+                _custom_ticker = str(
+                    portfolio_form.value.get(f"custom_ticker_{_row_number}", "")
+                ).strip().upper()
+
+                if _selected_asset == "__CUSTOM__" and _custom_ticker:
+                    _ticker = _custom_ticker
+                else:
+                    _ticker = _selected_asset
+
+                _quantity = portfolio_form.value.get(f"quantity_{_row_number}")
+
+                if not _ticker or _ticker == "__CUSTOM__" or _quantity is None or _quantity <= 0:
+                    continue
+
+                try:
+                    _temp_response = requests.get(
+                        "https://www.alphavantage.co/query",
+                        params={
+                            "function": "GLOBAL_QUOTE",
+                            "symbol": _ticker,
+                            "apikey": _temp_api_key,
+                        },
+                        timeout=15,
+                    )
+                    _temp_response.raise_for_status()
+                    _temp_quote_data = _temp_response.json().get("Global Quote", {})
+                    _temp_price_text = _temp_quote_data.get("05. price")
+
+                    if not _temp_price_text:
+                        _temp_unavailable_rows += 1
+                        continue
+
+                    _temp_price = float(_temp_price_text)
+                    _position_value = _quantity * _temp_price
+                    _temp_total_value += _position_value
+
+                    _temp_portfolio_rows.append(
+                        {
+                            "Asset": _ticker,
+                            "Type": temp_asset_types.get(_ticker, "Other"),
+                            "Quantity": _quantity,
+                            "Live price": f"${_temp_price:,.2f}",
+                            "Cost": f"${_position_value:,.2f}",
+                        }
+                    )
+                except (requests.RequestException, ValueError):
+                    _temp_unavailable_rows += 1
+
+            if len(_temp_portfolio_rows) > 0:
+                holdings_output = mo.ui.table(
+                    _temp_portfolio_rows,
+                    label="Temporary holdings",
+                )
+            else:
+                holdings_output = mo.md("No valid holdings were calculated.")
+
+            mo.vstack(
+                [
+                    holdings_output,
+                    mo.md(f"## Estimated portfolio cost: ${_temp_total_value:,.2f}"),
+                    mo.md(
+                        f"Could not get a live quote for **{_temp_unavailable_rows}** selected assets."
+                    ),
+                    mo.md(
+                        "This temporary portfolio exists only on the page. It is not saved and is not a trade recommendation."
+                    ),
+                ]
+            )
+    return
+
+
 if __name__ == "__main__":
     app.run()
