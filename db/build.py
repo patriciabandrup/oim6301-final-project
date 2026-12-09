@@ -290,5 +290,59 @@ def _(ask, built_database):
 	return
 
 
+@app.cell
+def _(database, duckdb, mo):
+	import csv
+
+	selected_portfolio_id = 1
+	with duckdb.connect(database, read_only=True) as _con:
+		sql_join_count = _con.execute(
+			"""
+			SELECT count(*)
+			FROM portfolios AS p
+			JOIN trades AS t ON t.portfolio_id = p.portfolio_id
+			JOIN assets AS a ON a.asset_id = t.asset_id
+			WHERE p.portfolio_id = ?
+			""",
+			[selected_portfolio_id],
+		).fetchone()[0]
+
+	_data_dir = mo.notebook_dir() / "data"
+	portfolio_ids = {}
+	with (_data_dir / "portfolios.csv").open(newline="") as _file:
+		for _row in csv.DictReader(_file):
+			portfolio_ids[int(_row["portfolio_id"])] = True
+
+	asset_ids = {}
+	with (_data_dir / "assets.csv").open(newline="") as _file:
+		for _row in csv.DictReader(_file):
+			asset_ids[int(_row["asset_id"])] = True
+
+	python_join_count = 0
+	with (_data_dir / "trades.csv").open(newline="") as _file:
+		for _trade in csv.DictReader(_file):
+			_trade_portfolio_id = int(_trade["portfolio_id"])
+			_trade_asset_id = int(_trade["asset_id"])
+			if (
+				_trade_portfolio_id == selected_portfolio_id
+				and _trade_portfolio_id in portfolio_ids
+				and _trade_asset_id in asset_ids
+			):
+				python_join_count += 1
+
+	if sql_join_count == python_join_count:
+		validation_result = "PASS: SQL and Python counts agree."
+	else:
+		validation_result = "FAIL: SQL and Python counts do not agree."
+
+	mo.md(
+		f"## Portfolio 1 join-count check\n\n"
+		f"SQL join count: **{sql_join_count}** rows.\n\n"
+		f"Python CSV loop count: **{python_join_count}** rows.\n\n"
+		f"**{validation_result}**"
+	)
+	return
+
+
 if __name__ == "__main__":
 	app.run()
