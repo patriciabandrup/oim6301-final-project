@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.25.1"
-app = marimo.App(width="medium")
+app = marimo.App(width="full")
 
 
 @app.cell
@@ -22,11 +22,101 @@ def _():
 
 @app.cell
 def _(mo):
+    mo.Html(r"""
+    <style>
+      :root {
+        --pia-navy: #102a43;
+        --pia-blue: #2563eb;
+        --pia-mint: #dff5ee;
+        --pia-ink: #243b53;
+        --pia-muted: #627d98;
+        --pia-border: #d9e2ec;
+        --pia-bg: #f4f7fb;
+      }
+      body, .marimo { background: var(--pia-bg) !important; color: var(--pia-ink); }
+      .marimo .content-area { max-width: 1180px; margin: 0 auto; }
+      h1, h2, h3 { color: var(--pia-navy) !important; letter-spacing: -0.02em; }
+      h2 { margin-top: 1.1rem !important; padding-bottom: 0.45rem; border-bottom: 1px solid var(--pia-border); }
+      table {
+        width: 100%;
+        border-collapse: separate !important;
+        border-spacing: 0;
+        border: 1px solid var(--pia-border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: white;
+      }
+      th { background: #eef4fb !important; color: var(--pia-navy) !important; font-weight: 700 !important; }
+      th, td { padding: 10px 12px !important; }
+      tr:nth-child(even) td { background: #fafcff; }
+      button { border-radius: 8px !important; font-weight: 700 !important; }
+      input, select, textarea { border-radius: 8px !important; }
+      .pia-hero {
+        background: linear-gradient(135deg, #102a43 0%, #1f4e79 62%, #2f80ed 100%);
+        color: white;
+        border-radius: 18px;
+        padding: 28px 32px;
+        margin-bottom: 18px;
+        box-shadow: 0 12px 28px rgba(16, 42, 67, 0.14);
+      }
+      .pia-hero h1 {
+        color: white !important;
+        margin: 4px 0 10px 0;
+        font-size: 2.15rem;
+      }
+      .pia-hero p {
+        color: #e9f2fb;
+        margin: 0 0 12px 0;
+        display: none;
+      }
+      .pia-hero h1::after {
+        content: "A clear, educational view of synthetic club holdings, temporary portfolios, and grounded analysis.";
+        display: block;
+        margin-top: 10px;
+        color: #e9f2fb;
+        font-size: 1rem;
+        line-height: 1.5;
+        letter-spacing: 0;
+        font-weight: 500;
+      }
+      .pia-eyebrow {
+        color: #bfe7ff;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .pia-club-link {
+        color: white !important;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .pia-section {
+        background: white;
+        border: 1px solid var(--pia-border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin: 12px 0;
+        box-shadow: 0 4px 14px rgba(16, 42, 67, 0.05);
+      }
+    </style>
+    """)
     mo.md(r"""
-    # Portfolio Insight Assistant
+    <div class="pia-hero">
+      <div class="pia-eyebrow">Babson Investment Club</div>
+      <h1>Portfolio Insight Assistant</h1>
+      <p>A clear, educational view of synthetic club holdings, temporary portfolios, and grounded analysis.</p>
+      <a class="pia-club-link" href="https://www.babson.edu/undergraduate/student-life/activities/clubs-and-organizations/" target="_blank" rel="noopener noreferrer">Visit the Babson Student Clubs directory</a>
+    </div>
 
-    This first view explores the existing synthetic portfolio database.
-    It does not use live prices or personalized member information.
+    <div class="pia-section">
+
+    ## Start here
+
+    Choose a member and portfolio to review holdings and trade history, or scroll to the temporary portfolio and AI review tools.
+
+    </div>
     """)
     return
 
@@ -89,7 +179,7 @@ def _(database, duckdb, member_picker, mo):
         has_portfolio = True
 
     mo.vstack([member_picker, portfolio_picker])
-    return has_portfolio, portfolio_picker, selected_member
+    return database, member_picker, has_portfolio
 
 
 @app.cell
