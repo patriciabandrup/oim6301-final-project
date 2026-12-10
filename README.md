@@ -106,14 +106,21 @@ In my own words: after a user asks for an assessment, the app gathers the select
 
 ## 5. The verification question
 
-Before submission, document one real AI response you reviewed. Do not invent an example. Answer these questions:
+On 2026-12-10, I submitted a live portfolio review from Portfolio 1 using the app's **member portfolio** AI source, a balanced-risk goal, a 1-to-5-year horizon, and the Simple and short explanation style. The app sent the 32 trade rows and current Yahoo Finance values to OpenRouter, then returned this concise response:
 
-- What did the AI actually say? Include the relevant response or a concise, faithful excerpt.
-- What part did I verify or question, and what did I change, if anything?
-- How did I verify it against the supplied data or another source?
-- Link to the notebook cell or commit that shows the change or verification.
+> **Overall assessment:** INSUFFICIENT EVIDENCE, confidence Low. The supplied data shows mixed recent returns and no candidate assets, and past gains do not guarantee future gains, so no additions or sales can be recommended.
+>
+> **What this means for you:** The portfolio has broad-market ETFs, crypto, and single stocks, but position weights were not supplied, so its balance is difficult to judge. Crypto and some technology holdings showed large one-month losses. Candidate assets, costs, volatility, and correlations were not supplied.
+>
+> **Assets worth considering:** No candidate data was supplied, so no asset recommendation could be made.
 
-If the response was correct on the first try, explain the specific values or claims you checked and how you checked them. The public user's general feedback in Section 2 is not a substitute for verifying a particular AI response.
+I changed nothing because the 2026-12-10 live response was correct on the first test. I checked the member-portfolio join and holding values before the request: it returned 32 trade rows before joining and 12 grouped holding rows after the asset and ticker joins. The response correctly described the data and did not turn historical gains into a guaranteed result or trade order.
+
+I did not accept every AI response presentation as-is. When the first AI component was added in [commit fb8751e](https://github.com/patriciabandrup/oim6301-final-project/commit/fb8751e), the model's Markdown arrived as one flat block. I asked for a fixed section structure, but I also changed the display cell: the [later commit ed8bd3c](https://github.com/patriciabandrup/oim6301-final-project/commit/ed8bd3c) parses lines beginning with `## `, stores each section under its heading, and renders the sections as expandable accordions. I knew the adjustment was needed because raw Markdown could mix the assessment, current holdings, candidates, and unknown evidence into a difficult-to-scan page. I verified the changed cell by confirming that complete `## ` headings became separate accordion entries and that an answer without recognizable headings still displayed normally through the fallback Markdown view.
+
+I also independently checked the Yahoo Finance values supplied to the model. Examples that matched the response were META at a 3.3% one-month gain, JNJ at a 25.1% one-year gain, XOM at a 38.3% one-year gain, and AAPL at net shares of -1. The response also correctly identified ETH as down 29.5% over one month and 53.9% over one year, and BTC as down 36.6% over one month and 48.6% over one year. SPY and VTI were both shown in the broad-market ETF category, with 1-year gains of 3.2% and 3.4%, respectively. The live values were not used as forecasts.
+
+The [AI prompt and no-unsupported-claims instructions](portfolio_app.py#L1632), [OpenRouter request](portfolio_app.py#L1688), and [member/asset join verification](db/build.py#L297) show the code used for the test. The current [AI response parsing and expandable-section cell](portfolio_app.py#L1702) shows the structure adjustment.
 
 ## 6. Going further
 
@@ -122,7 +129,7 @@ Beyond the initial portfolio and history workflow, I added:
 - An interactive Yahoo Finance price chart with 1-month, 6-month, and 1-year ranges; clicking a point shows its date and closing price.
 - A temporary-portfolio comparison that ranks synthetic examples by ticker overlap and presents additional example assets as research topics, not recommendations.
 - A user-triggered AI assessment of the selected asset using the visible price range and available name, type, and sector data.
-- Concise, Detailed, and Verbose response modes, with expandable sections for portfolio AI insights.
+- Concise and Detailed response modes, with expandable sections for portfolio AI insights.
 - A Render Blueprint that rebuilds the ignored database from tracked CSV files, plus direct dependency tracking for Altair.
 
 The ticker-overlap comparison measures composition only, not similar returns or risk. Live quote data may be delayed or unavailable, and a live OpenRouter response should be tested and documented as part of the Section 5 verification.
